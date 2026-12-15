@@ -49,8 +49,8 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ["*"]
-      # 2026-12-15: nuxt@4.6.1 depends on @nuxt/kit at exactly 4.6.1, and
-      # manifest.json gives every app nuxt 4.6.1. A newer kit in the layer
+      # 2026-12-15: nuxt depends on @nuxt/kit at exactly its own version (4.7.1
+      # today), and manifest.json gives every app that nuxt. A newer kit in the layer
       # alone would put two copies of kit in every app. Dependabot cannot see
       # manifest.json, so this PR is the prompt to move nuxt there by hand, in
       # the same change. It gets a PR of its own for that reason.
