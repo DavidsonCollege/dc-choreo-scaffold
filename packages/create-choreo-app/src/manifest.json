@@ -9,8 +9,8 @@
     "release": "https://github.com/DavidsonCollege/dc-choreo-scaffold/releases/download/v{version}/davidson-choreo-layer-{version}.tgz"
   },
   "dependencies": {
-    "nuxt": "4.6.1",
-    "vue": "3.5.43",
+    "nuxt": "4.7.1",
+    "vue": "3.5.47",
     "pinia": "4.0.3",
     "@pinia/nuxt": "1.0.2"
   },

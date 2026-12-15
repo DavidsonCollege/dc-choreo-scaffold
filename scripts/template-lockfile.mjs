@@ -5,6 +5,14 @@
 // it against the packed layer file, and keeps the resulting lockfile. One
 // lockfile serves both tiers: they share every dependency.
 //
+// Nothing published in the last HOLD_DAYS days goes in. The app pins only what
+// manifest.json names; everything beneath those is resolved here, on the day
+// this runs. Without the hold, a release from that same morning lands in the
+// lockfile every new app starts from: vite 8.4.4 did on 2026-12-15, ten hours
+// after it was published, and broke the build. Most hijacked releases are
+// caught and pulled within days, too. A version manifest.json or the layer
+// names exactly must itself be that old, or the install fails and says so.
+//
 // With --check, it then proves that lockfile: a second throwaway app, of the
 // other tier, installs from it with `npm ci` (which must leave it unchanged),
 // type-checks and builds. Only then is the lockfile written out, so a release
@@ -33,6 +41,9 @@ const LAYER_NAME = '@davidson/choreo-layer';
 const LAYER_ENTRY = `node_modules/${LAYER_NAME}`;
 // The name the shipped lockfile carries; create replaces it with the app's.
 const PLACEHOLDER_NAME = 'choreo-app';
+// How old, in days, a version must be before the lockfile may hold it.
+const HOLD_DAYS = 7;
+const before = new Date(Date.now() - HOLD_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
 const { values } = parseArgs({
   options: {
@@ -110,7 +121,8 @@ rmSync(out, { force: true });
 const work = mkdtempSync(join(tmpdir(), 'choreo-lockfile-'));
 try {
   const source = createApp(work, 'lockfile-source', 'container');
-  run('npm', ['install', '--no-audit', '--no-fund'], source);
+  console.log(`Resolving with nothing published after ${before} (${HOLD_DAYS} days ago).`);
+  run('npm', ['install', '--no-audit', '--no-fund', `--before=${before}`], source);
   const lock = JSON.parse(readFileSync(join(source, 'package-lock.json'), 'utf8'));
   if (!lock.packages?.[LAYER_ENTRY]) {
     console.error(`::error::The lockfile has no ${LAYER_ENTRY} entry.`);
