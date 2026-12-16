@@ -1,0 +1,91 @@
+# Dependabot for dc-choreo-scaffold. A person reviews and merges every PR
+# (.claude/skills/dependabot-review); nothing merges automatically.
+#
+# What this tracks:
+#   - `uses:` lines in .github/workflows. Every action is pinned to a commit SHA,
+#     and a pinned action never gets a fix on its own, so this is what moves it.
+#   - the root package-lock.json and the two workspaces' package.json files
+#     (packages/choreo-layer, packages/create-choreo-app).
+#   - the FROM lines of the Containerfile every container app starts from.
+#
+# What it cannot see, so these stay hand bumps:
+#   - packages/create-choreo-app/src/manifest.json: the exact versions a new
+#     app's package.json starts with (nuxt, vue, pinia, eslint, typescript and
+#     the rest), and its overrides.
+#   - the lockfile new apps start from (templates/app-lock.json). No copy is
+#     committed. release.yml resolves it from the registry when a tag is
+#     pushed, so neither Dependabot nor the cooldown below ever sees it.
+#   - values inside workflows: CHECKS_REF, the gitleaks VERSION and SHA256,
+#     NPM_FOR_LOCKFILE, and setup-node's node-version.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    # "/" covers .github/workflows. There are no composite actions here.
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Hold every release for 7 days before proposing it. Most hijacked releases
+    # are caught and pulled within days, so waiting is the cheapest defence.
+    # Applies to version updates only; security updates are never delayed.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # One lockfile at the root covers both workspaces. A change to
+  # packages/choreo-layer/package.json ships to apps with the next release;
+  # a lockfile-only change ships nothing.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Hold every release for 7 days before proposing it. Most hijacked releases
+    # are caught and pulled within days, so waiting is the cheapest defence.
+    # Applies to version updates only; security updates are never delayed.
+    cooldown:
+      default-days: 7
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      # 2026-12-15: nuxt depends on @nuxt/kit at exactly its own version (4.7.1
+      # today), and manifest.json gives every app that nuxt. A newer kit in the layer
+      # alone would put two copies of kit in every app. Dependabot cannot see
+      # manifest.json, so this PR is the prompt to move nuxt there by hand, in
+      # the same change. It gets a PR of its own for that reason.
+      nuxt:
+        applies-to: version-updates
+        patterns: ["@nuxt/kit"]
+      # 2026-12-15: @tailwindcss/vite@4.3.3 depends on tailwindcss at exactly
+      # 4.3.3, and the layer pins both, so they move as a unit, majors included.
+      tailwind:
+        applies-to: version-updates
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+      npm-minor-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      # Other majors stay one PR per package so a breaking change is reviewed on its own.
+
+  # The template's two FROM lines are pinned by digest. This moves the tag and
+  # the digest together, so new apps start from a current base image.
+  - package-ecosystem: "docker"
+    directory: "/packages/create-choreo-app/templates/tiers/container"
+    schedule:
+      interval: "weekly"
+    # Hold every release for 7 days before proposing it. Most hijacked releases
+    # are caught and pulled within days, so waiting is the cheapest defence.
+    # Applies to version updates only; security updates are never delayed.
+    cooldown:
+      default-days: 7
+    # 2026-12-15: the image's Node major must be the one manifest.json names
+    # (nvmrc 22, engines "^22.22.3 || ^24.15.0") and the one CI tests on
+    # (node-version: 22). It moves by hand with those. Releases within the
+    # major still come through.
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      images:
+        patterns: ["*"]
